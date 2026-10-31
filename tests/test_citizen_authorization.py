@@ -106,3 +106,16 @@ def test_password_reset_uses_a_bound_parameter_for_the_mobile(monkeypatch):
     query, params = conn.cursor_instance.calls[0]
     assert query == "SELECT mobile FROM portal_users WHERE mobile = %s"
     assert params == (attack_value,)
+
+
+def test_sms_gateway_denies_the_public_console_and_other_peoples_messages():
+    portal = portal_module()
+
+    with portal.app.test_request_context("/__gateway/"):
+        with pytest.raises(Forbidden):
+            portal.gateway_proxy("")
+
+    with portal.app.test_request_context("/__gateway/api/messages?to=9000000000"):
+        session["apply_mobile"] = "9876543210"
+        with pytest.raises(Forbidden):
+            portal.gateway_proxy("api/messages")
