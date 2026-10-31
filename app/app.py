@@ -163,6 +163,9 @@ def apply():
         if len(mobile) != 10 or not mobile.isdigit():
             flash("Something went wrong. Please try again.")
             return render_template("apply.html", captcha_q=make_captcha())
+        if not captcha.isdigit() or int(captcha) != session.get("captcha_answer"):
+            flash("Security check answer is incorrect. Please try again.")
+            return render_template("apply.html", captcha_q=make_captcha())
         code = str(random.randint(100000, 999999))
         conn = get_db()
         cur = conn.cursor()
