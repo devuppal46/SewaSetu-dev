@@ -115,12 +115,15 @@ def about():
 @app.route("/__gateway/", defaults={"subpath": ""})
 @app.route("/__gateway/<path:subpath>")
 def gateway_proxy(subpath):
-    # Convenience proxy to the internal SMS gateway, so the OTP inbox is reachable
-    # on the main site without opening a second port on the host. The gateway
-    # itself runs only on the internal network.
+    # The simulated gateway is needed for an applicant to retrieve their own OTP,
+    # but its shared console must never expose other citizens' messages.
+    mobile = (session.get("verified_mobile") or session.get("apply_mobile") or
+              session.get("portal_mobile"))
+    if subpath != "api/messages" or not mobile or request.args.get("to") != mobile:
+        abort(403)
     try:
-        r = requests.get(SMS_GATEWAY_URL + "/" + subpath,
-                         params=request.args, timeout=5)
+        r = requests.get(SMS_GATEWAY_URL + "/api/messages",
+                         params={"to": mobile}, timeout=5)
         return (r.content, r.status_code,
                 {"Content-Type": r.headers.get("Content-Type", "text/html")})
     except Exception as e:
