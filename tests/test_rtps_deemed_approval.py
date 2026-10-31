@@ -10,6 +10,7 @@ from flask import render_template
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = REPO_ROOT / "app" / "scripts" / "deemed_approval.py"
+BACKFILL_SCRIPT_PATH = REPO_ROOT / "app" / "scripts" / "backfill_deemed_approvals.py"
 APP_CONFIG_PATH = REPO_ROOT / "app" / "config" / "app.ini"
 
 
@@ -57,6 +58,33 @@ class FakeConnection:
 
     def commit(self):
         self.committed = True
+
+    def close(self):
+        self.closed = True
+
+
+class FakeBackfillCursor:
+    def __init__(self):
+        self.calls = []
+        self.closed = False
+
+    def execute(self, query, params=None):
+        self.calls.append((query, params))
+
+    def fetchone(self):
+        return (4,)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeBackfillConnection:
+    def __init__(self):
+        self.cursor_instance = FakeBackfillCursor()
+        self.closed = False
+
+    def cursor(self):
+        return self.cursor_instance
 
     def close(self):
         self.closed = True
@@ -117,3 +145,40 @@ def test_citizen_sees_deemed_approval_as_an_rtps_decision():
 
     assert "Approved under RTPS deemed approval" in page
     assert "DEEMED_APPROVED" not in page
+
+
+def test_backfill_is_dry_run_by_default_and_apply_reuses_the_rtps_job(monkeypatch, capsys):
+    """The one-time recovery tool must never alter data without --apply."""
+    conn = FakeBackfillConnection()
+    applied = []
+    config_values = {
+        ("database", "host"): "db",
+        ("database", "port"): "5432",
+        ("database", "name"): "sewasetu",
+        ("database", "user"): "sewasetu",
+        ("database", "password"): "sewasetu123",
+    }
+    job = types.SimpleNamespace(
+        SLA_DAYS=15,
+        config=types.SimpleNamespace(get=lambda section, key: config_values[(section, key)]),
+        psycopg2=types.SimpleNamespace(connect=lambda **_: conn),
+        main=lambda: applied.append(True),
+    )
+    monkeypatch.setitem(sys.modules, "deemed_approval", job)
+
+    spec = importlib.util.spec_from_file_location("backfill_under_test", BACKFILL_SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    backfill = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(backfill)
+
+    assert backfill.main([]) == 0
+    query, params = conn.cursor_instance.calls[0]
+    assert "status = 'PENDING'" in query
+    assert "submitted_at <= %s" in query
+    assert params[0] is not None
+    assert applied == []
+    assert conn.closed
+    assert "4 pending applications are overdue" in capsys.readouterr().out
+
+    assert backfill.main(["--apply"]) == 0
+    assert applied == [True]
