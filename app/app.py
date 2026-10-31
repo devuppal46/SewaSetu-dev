@@ -28,7 +28,7 @@ config.read(os.path.join(BASE_DIR, "config", "app.ini"))
 
 app = Flask(__name__)
 app.secret_key = config.get("app", "secret_key")
-app.config["PERMANENT_SESSION_LIFETIME"] = 300
+app.config["PERMANENT_SESSION_LIFETIME"] = 1800
 
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "sewasetu@123"
@@ -294,7 +294,8 @@ def handle_submission():
     conn = get_db()
     cur = conn.cursor()
 
-    cur.execute("SELECT count(*) FROM applications WHERE mobile = %s", (mobile,))
+    cur.execute("SELECT count(*) FROM applications WHERE mobile = %s "
+                "AND status <> 'CANCELLED'", (mobile,))
     if cur.fetchone()[0] > 0:
         cur.close(); conn.close()
         flash("An application already exists for this mobile number. "
@@ -418,6 +419,36 @@ def view_application(app_id):
     if not row:
         abort(404)
     return render_template("application.html", a=row, app_id=app_id)
+
+
+@app.route("/application/<int:app_id>/cancel", methods=["POST"])
+def cancel_application(app_id):
+    """Let a citizen withdraw a pending application without deleting its record."""
+    if not session.get("logged_in"):
+        flash("Please login to manage your application.")
+        return redirect(url_for("status_login"))
+
+    mobile = session.get("portal_mobile")
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT status FROM applications WHERE id = %s AND mobile = %s",
+                (app_id, mobile))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        abort(404)
+    if row[0] != "PENDING":
+        cur.close(); conn.close()
+        flash("Only pending applications can be cancelled online.")
+        return redirect(url_for("view_application", app_id=app_id))
+
+    cur.execute("UPDATE applications SET status = 'CANCELLED', decided_at = %s, "
+                "decided_by = 'CITIZEN-CANCEL' WHERE id = %s AND mobile = %s",
+                (datetime.now(), app_id, mobile))
+    conn.commit()
+    cur.close(); conn.close()
+    flash("Your pending application has been cancelled. You may now submit a corrected application.")
+    return redirect(url_for("status_login"))
 
 
 @app.route("/ack/<int:app_id>.pdf")

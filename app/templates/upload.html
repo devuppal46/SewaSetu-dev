@@ -7,6 +7,7 @@ Voter ID. Accepted formats: <b>JPG or PDF, maximum size 5 MB</b>.</p>
 <form method="post" enctype="multipart/form-data">
   <label>Select Document</label>
   <input type="file" name="document">
+  <p><a href="{{ url_for('form_step', step=3) }}">&larr; Back</a></p>
   <p><button class="btn" type="submit">Upload &amp; Continue</button></p>
 </form>
 {% endblock %}

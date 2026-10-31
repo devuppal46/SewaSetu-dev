@@ -9,6 +9,7 @@
   <input type="text" name="ifsc" value="{{ data.get('ifsc','') }}">
   <p class="note">Pension will be credited by DBT to this account. Ensure the account
   is in the name of the applicant.</p>
+  <p><a href="{{ url_for('form_step', step=2) }}">&larr; Back</a></p>
   <p><button class="btn" type="submit">Save &amp; Continue</button></p>
 </form>
 {% endblock %}

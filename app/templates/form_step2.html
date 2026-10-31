@@ -12,6 +12,7 @@
     <option {% if data.get('block')==b %}selected{% endif %}>{{ b }}</option>
     {% endfor %}
   </select>
+  <p><a href="{{ url_for('form_step', step=1) }}">&larr; Back</a></p>
   <p><button class="btn" type="submit">Save &amp; Continue</button></p>
 </form>
 {% endblock %}

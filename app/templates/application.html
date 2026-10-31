@@ -15,4 +15,10 @@
   <tr><th>Decided</th><td>{{ a[10] or '-' }}</td></tr>
 </table>
 <p><a href="/ack/{{ app_id }}.pdf">Download Acknowledgment (PDF)</a></p>
+{% if a[8] == 'PENDING' %}
+<form method="post" action="{{ url_for('cancel_application', app_id=app_id) }}">
+  <p class="note">Made a mistake? Cancelling preserves the record and lets you submit a corrected application.</p>
+  <p><button class="btn" type="submit">Cancel Pending Application</button></p>
+</form>
+{% endif %}
 {% endblock %}
