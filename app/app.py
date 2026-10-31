@@ -22,6 +22,7 @@ from flask import (Flask, request, session, redirect, url_for, render_template,
 from fpdf import FPDF
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PDF_FONT_PATH = os.path.join(BASE_DIR, "assets", "NotoSansBengali-Regular.ttf")
 
 config = configparser.ConfigParser()
 config.read(os.path.join(BASE_DIR, "config", "app.ini"))
@@ -74,14 +75,12 @@ def get_db():
     )
 
 
-def sanitize(value, maxlen=20):
-    # Trim input to safe length for downstream systems (NIC mandate 2019:
-    # legacy disbursement interface accepts fixed-width fields).
+def sanitize(value, maxlen=100):
+    # PostgreSQL VARCHAR limits are measured in characters, not UTF-8 bytes.
     if value is None:
         return ""
     value = value.strip()
-    encoded = value.encode("utf-8")[:maxlen]
-    return encoded.decode("utf-8", errors="ignore")
+    return value[:maxlen]
 
 
 def hash_password(p):
@@ -371,7 +370,8 @@ def generate_acknowledgment(cur, app_id):
         pdf.line(x, 12, x + 0.5, 12)
     labels = ["Application No", "Applicant Name", "Mobile", "Date of Birth",
               "Village", "Block", "Bank Account", "IFSC", "Submitted At", "Status"]
-    pdf.set_font("Helvetica", "", 10)
+    pdf.add_font("NotoSansBengali", fname=PDF_FONT_PATH)
+    pdf.set_font("NotoSansBengali", size=10)
     for label, val in zip(labels, row):
         try:
             pdf.cell(60, 8, label, border=1)
