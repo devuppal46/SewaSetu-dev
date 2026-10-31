@@ -87,6 +87,10 @@ def hash_password(p):
     return hashlib.sha256(p.encode("utf-8")).hexdigest()
 
 
+def contains_bengali_script(value):
+    return any("\u0980" <= char <= "\u09ff" for char in str(value))
+
+
 def send_sms(mobile, text):
     try:
         requests.post(SMS_GATEWAY_URL + "/api/send",
@@ -371,10 +375,14 @@ def generate_acknowledgment(cur, app_id):
     labels = ["Application No", "Applicant Name", "Mobile", "Date of Birth",
               "Village", "Block", "Bank Account", "IFSC", "Submitted At", "Status"]
     pdf.add_font("NotoSansBengali", fname=PDF_FONT_PATH)
-    pdf.set_font("NotoSansBengali", size=10)
     for label, val in zip(labels, row):
         try:
+            pdf.set_font("Helvetica", "", 10)
             pdf.cell(60, 8, label, border=1)
+            if contains_bengali_script(val):
+                pdf.set_font("NotoSansBengali", size=10)
+            else:
+                pdf.set_font("Helvetica", "", 10)
             pdf.cell(0, 8, str(val), border=1, ln=1)
         except Exception:
             pdf.cell(0, 8, "?", border=1, ln=1)
