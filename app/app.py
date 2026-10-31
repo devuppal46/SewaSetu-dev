@@ -14,6 +14,7 @@ import random
 import hashlib
 import configparser
 from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 import psycopg2
@@ -46,8 +47,9 @@ ADMIN_PASSWORD = required_environment("ADMIN_PASSWORD")
 SMS_GATEWAY_URL = config.get("app", "sms_gateway_url")
 OTP_VALIDITY_SECONDS = config.getint("app", "otp_validity_seconds")
 UPLOAD_DIR = config.get("app", "upload_dir")
+IST = ZoneInfo("Asia/Kolkata")
 SCHEME_DEADLINE = datetime.strptime(config.get("pension", "scheme_deadline"),
-                                    "%Y-%m-%d %H:%M")
+                                    "%Y-%m-%d %H:%M").replace(tzinfo=IST)
 MIN_AGE = config.getint("pension", "min_age")
 SLA_DAYS = config.getint("pension", "sla_days")
 
@@ -99,8 +101,12 @@ def send_sms(mobile, text):
         app.logger.error("sms gateway error: %s" % e)
 
 
+def ist_now():
+    return datetime.now(IST)
+
+
 def deadline_remaining():
-    delta = SCHEME_DEADLINE - datetime.now()
+    delta = SCHEME_DEADLINE - ist_now()
     if delta.total_seconds() <= 0:
         return None
     return int(delta.total_seconds() // 3600)
@@ -229,15 +235,15 @@ def upload():
     if request.method == "POST":
         f = request.files.get("document")
         if f is None or f.filename == "":
-            flash("ERR_VAL_47")
+            flash("Please select a PDF, JPG, or JPEG age-proof document to upload.")
             return render_template("upload.html")
         filename = f.filename.lower()
         content = f.read()
-        if not filename.endswith(".pdf"):
-            flash("ERR_VAL_47")
+        if not filename.endswith((".pdf", ".jpg", ".jpeg")):
+            flash("Only PDF, JPG, or JPEG files are accepted.")
             return render_template("upload.html")
-        if len(content) > 102400:
-            flash("ERR_VAL_47")
+        if len(content) > 5 * 1024 * 1024:
+            flash("File size must be 5 MB or smaller. Please reduce the file size and try again.")
             return render_template("upload.html")
         os.makedirs(UPLOAD_DIR, exist_ok=True)
         path = os.path.join(UPLOAD_DIR, "%s_%s" % (session["verified_mobile"], filename))
@@ -302,7 +308,7 @@ def handle_submission():
         flash("Applicant must be above %d years of age to be eligible." % MIN_AGE)
         return redirect(url_for("form_step", step=1))
 
-    if datetime.now() > SCHEME_DEADLINE:
+    if ist_now() > SCHEME_DEADLINE:
         flash("The application deadline has passed.")
         return redirect(url_for("index"))
 
@@ -367,11 +373,8 @@ def generate_acknowledgment(cur, app_id):
     pdf.cell(0, 8, "Department of Social Welfare", ln=1, align="C")
     pdf.cell(0, 8, "Old Age Pension Scheme - Acknowledgment", ln=1, align="C")
     pdf.ln(4)
-    # decorative border, as per approved letterhead design
-    for i in range(0, 2000):
-        x = 10 + (i % 190)
-        pdf.line(x, 282, x + 0.5, 282)
-        pdf.line(x, 12, x + 0.5, 12)
+    # Decorative border, rendered once rather than thousands of tiny lines.
+    pdf.rect(10, 12, 190, 270)
     labels = ["Application No", "Applicant Name", "Mobile", "Date of Birth",
               "Village", "Block", "Bank Account", "IFSC", "Submitted At", "Status"]
     pdf.add_font("NotoSansBengali", fname=PDF_FONT_PATH)
