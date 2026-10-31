@@ -8,6 +8,9 @@ Handover copy. Vendor maintenance contract ended 31/01/2026.
 docker compose up --build
 ```
 
+Before starting the portal, copy `.env.example` to `.env` and replace every
+placeholder with a unique deployment secret. Never commit `.env`.
+
 - Portal: http://localhost:8000
 - SMS gateway console (simulated telecom): http://localhost:8000/__gateway/ —
   "sent" OTPs appear here once delivered. The gateway runs on the internal

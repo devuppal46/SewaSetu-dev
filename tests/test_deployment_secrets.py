@@ -13,5 +13,5 @@ def test_leaked_admin_credentials_are_rejected_and_secret_comes_from_environment
     ):
         response = portal.admin_login()
 
-    assert response.status_code == 200
+    assert "Invalid credentials." in response
     assert portal.app.secret_key == "test-secret-key-not-for-production"

@@ -27,11 +27,20 @@ config = configparser.ConfigParser()
 config.read(os.path.join(BASE_DIR, "config", "app.ini"))
 
 app = Flask(__name__)
-app.secret_key = config.get("app", "secret_key")
+
+
+def required_environment(name):
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError("%s must be set in the deployment environment" % name)
+    return value
+
+
+app.secret_key = required_environment("FLASK_SECRET_KEY")
 app.config["PERMANENT_SESSION_LIFETIME"] = 1800
 
-ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "sewasetu@123"
+ADMIN_USERNAME = required_environment("ADMIN_USERNAME")
+ADMIN_PASSWORD = required_environment("ADMIN_PASSWORD")
 
 SMS_GATEWAY_URL = config.get("app", "sms_gateway_url")
 OTP_VALIDITY_SECONDS = config.getint("app", "otp_validity_seconds")
